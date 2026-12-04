@@ -76,6 +76,8 @@ contextBridge.exposeInMainWorld("cbtPrecheck", {
   checkUpdate: () => ipcRenderer.invoke("precheck-update"),
   openUpdate: () => ipcRenderer.invoke("open-update-url"),
   launchExam: () => ipcRenderer.invoke("precheck-launch-exam"),
+  scanApps: () => ipcRenderer.invoke("apps-scan"),
+  closeApps: (force) => ipcRenderer.invoke("apps-close", force === true),
 });
 
 // === BRIDGE AMAN: Expose API ke renderer tanpa akses Node.js langsung ===
@@ -99,6 +101,15 @@ contextBridge.exposeInMainWorld("cbtTaskbar", {
 
   // Request keluar dari aplikasi (konfirmasi via SweetAlert di renderer, lalu panggil ini)
   requestExit: () => ipcRenderer.invoke("request-exit"),
+
+  // Menjawab permintaan keluar dari pintasan rahasia (main.js menunggu jawaban ini)
+  ackExit: () => ipcRenderer.send("cbt-exit-ack"),
+});
+
+// Pintasan rahasia keluar (Ctrl+C lalu Ctrl+B) dari main.js: teruskan ke halaman sebagai event
+// agar taskbar menjalankan alur keluar yang sama (konfirmasi, lalu kunci keluar bila wajib).
+ipcRenderer.on("cbt-exit-request", () => {
+  window.dispatchEvent(new CustomEvent("cbt-exit-request"));
 });
 
 // === BRIDGE DETEKSI KAMERA ===

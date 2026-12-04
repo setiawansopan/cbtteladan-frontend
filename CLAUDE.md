@@ -28,17 +28,32 @@ CI/CD runs via GitHub Actions (`.github/workflows/build.yml`) on `v*` tag pushes
 
 ## Architecture
 
-The app has exactly three source files:
+The core is three source files (`main.js`, `preload.js`, `taskbar.js`), plus modules added in 5.1.0 that keep
+`main.js` manageable and are unit-testable without Electron:
+
+- `apps-guard.js` — list of apps that must be closed before the exam (browsers, Office/PDF, chat, remote
+  desktop), process scanning per OS (`tasklist` / `ps`) and closing (`taskkill` / `osascript` quit / `kill`).
+  Pure (injected `run`, no shell). Names sent to `osascript` come from the built-in list, never from process
+  output. `precheck.html` shows the status and `precheck-launch-exam` re-checks in main before loading the exam.
+- `camera-analysis.js` — pure face-analysis rules (eyes closed via eye aspect ratio, head turned via nose
+  position, face count) and `decideFinding` (≥2 consistent frames), random 1–5 min delay, speed adaptation.
+- `camera-monitor.js` + `detector.html`/`detector.js`/`detector-preload.js` — hidden window that runs the
+  bundled `vendor/face-api.js` + `models/` (tiny detector + tiny landmarks) over a `cbt-local://` protocol with
+  all network blocked. `taskbar.js` captures 2–3 small frames from the preview video and sends them via IPC;
+  only a finding string comes back. **Images are never written to disk or sent to the server.**
+- Tests: `node --test` (`test/*.test.js`).
+
+The original three files:
 
 ### `main.js` — Electron main process
 - Creates a kiosk-mode `BrowserWindow` (fullscreen, alwaysOnTop, no frame) that loads `EXAM_URL`
 - Registers global shortcuts to block system keys (Alt+Tab, Win key, etc.)
 - Listens for display events to detect secondary monitors and covers them with opaque black overlay windows (`blockSecondaryDisplays`)
-- Handles all IPC channels called by the taskbar: `get-wifi-info`, `get-wifi-networks`, `connect-wifi`, `get-battery-info`, `request-refresh`, `request-exit`
+- Handles all IPC channels called by the taskbar: `get-wifi-info`, `get-wifi-networks`, `connect-wifi`, `get-battery-info`, `request-refresh`, `request-exit`, plus `camera-analyze`, `apps-scan`, `apps-close`, `cbt-exit-ack`
 - WiFi info uses platform-specific CLI commands: `netsh` (Windows), `system_profiler SPAirPortDataType` (macOS — `airport` was deprecated in 14.4+), `nmcli` (Linux)
 - Battery info uses: `WMIC` (Windows), `pmset` (macOS), `/sys/class/power_supply/BAT0` (Linux)
 - Injects `taskbar.js` into every page via `webContents.executeJavaScript()` on `did-finish-load`
-- Secret exit sequence: Ctrl+C then Ctrl+B within 2 seconds shows a confirmation dialog
+- Secret exit sequence: Ctrl+C then Ctrl+B within 2 seconds. On the exam page it is forwarded to the taskbar (`cbt-exit-request`) so the same flow runs (confirmation, then the exit key); the native dialog is only used outside the exam page or when the taskbar does not acknowledge within 1.5 s
 
 ### `preload.js` — Context bridge (renderer security layer)
 - Runs in the renderer process before page scripts
@@ -73,3 +88,20 @@ admin in Aplikasi Siswa: `desktop.latest`/`desktop.url`, `minimum`) and compares
 `UpdateCheck.kt`). The precheck page shows a card; taskbar.js gets `__CBT_UPDATE__` ("1"/"0") for a
 small marker. The download URL never crosses to the renderer: `open-update-url` opens only the
 https URL main stored. Failures are silent. `update-check.js` must stay in `build.files`.
+
+## Exit key (5.1.0)
+
+When an exam requires it, closing the app (taskbar Exit button or the secret shortcut) needs a key from the
+proctor. `taskbar.js` calls `GET /siswa/exit-key/required` then `POST /siswa/exit-key/verify` (session cookie +
+XSRF header). 401/403/419 mean not logged in / not a student: exit allowed. Network or 5xx errors block the exit
+and offer "Coba lagi" (the key cannot be checked offline). 429 locks the input with a countdown. The key is
+verified by the server and never stored in the app. It deters leaving early; it is not tamper-proof (a student
+can still kill the process from the OS).
+
+## Camera detection (5.1.0)
+
+Findings sent to `POST /siswa/exams/{id}/violation`: `cam_sleep`, `cam_not_focused`, `cam_multiple_faces`,
+`cam_no_face` (server logs them without counting toward the violation limit). Thresholds in `camera-analysis.js`
+(`EYE_CLOSED_EAR`, `TURN_THRESHOLD`, `MIN_FACE_RATIO`) were checked against sample photos only; adjust with
+real classroom data. `taskbar.js` mirrors the delay constants of `camera-analysis.js` (a test keeps them equal).
+Keep every new packaged file in `build.files` in `package.json` (a test checks the detector files).

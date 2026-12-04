@@ -122,7 +122,7 @@ test("taskbar.js memakai jeda yang sama dengan camera-analysis.js", () => {
 
 test("berkas pendeteksi ikut dikemas di installer", () => {
   const pkg = require("../package.json");
-  for (const f of ["camera-analysis.js", "camera-monitor.js", "detector.html", "detector.js", "detector-preload.js", "vendor/face-api.js", "models/*.json", "models/*.bin"]) {
+  for (const f of ["apps-guard.js", "camera-analysis.js", "camera-monitor.js", "detector.html", "detector.js", "detector-preload.js", "vendor/face-api.js", "models/*.json", "models/*.bin"]) {
     assert.ok(pkg.build.files.includes(f), f + " belum ada di build.files");
   }
 });

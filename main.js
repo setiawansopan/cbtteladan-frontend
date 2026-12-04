@@ -16,6 +16,7 @@ const os = require("os");
 const { signRequest } = require("./signature");
 const updateCheck = require("./update-check");
 const cameraMonitor = require("./camera-monitor");
+const { createAppsGuard, summarize: summarizeApps } = require("./apps-guard");
 
 // Kunci tanda tangan request, ditulis saat build oleh scripts/write-secret.js
 // dari secret CBT_APP_SECRET. Tidak ada di repo; build tanpa kunci tidak
@@ -202,6 +203,52 @@ function checkDisplaySecurity() {
 let exitSequenceStep = 0; // 0 = belum mulai, 1 = Ctrl+C sudah ditekan
 let exitSequenceTimer = null; // Timer untuk reset jika terlalu lama
 
+// Dialog keluar bawaan sistem (hanya dipakai di luar halaman ujian, atau bila taskbar
+// halaman ujian tidak menjawab permintaan keluar).
+function showNativeExitDialog() {
+  dialog
+    .showMessageBox(mainWindow, {
+      type: "question",
+      buttons: ["Batal", "Ya, Keluar"],
+      defaultId: 0,
+      cancelId: 0,
+      title: "Konfirmasi Keluar",
+      message: "Apakah Anda yakin ingin keluar dari aplikasi ujian?",
+      noLink: true,
+    })
+    .then((result) => {
+      if (result.response === 1) {
+        // Lepas semua pembatasan sebelum keluar
+        globalShortcut.unregisterAll();
+        app.quit();
+      }
+    });
+}
+
+// Pintasan rahasia di halaman ujian memakai alur taskbar (konfirmasi, lalu kunci keluar
+// bila ujian mewajibkannya). Bila taskbar tidak menjawab dalam 1,5 detik (halaman rusak),
+// pakai dialog bawaan supaya aplikasi tidak terjebak.
+let exitAckTimer = null;
+function requestExitFromShortcut() {
+  const onExamPage =
+    mainWindow &&
+    !mainWindow.isDestroyed() &&
+    mainWindow.webContents.getURL().startsWith(EXAM_URL);
+  if (!onExamPage) {
+    showNativeExitDialog();
+    return;
+  }
+  mainWindow.webContents.send("cbt-exit-request");
+  clearTimeout(exitAckTimer);
+  exitAckTimer = setTimeout(showNativeExitDialog, 1500);
+}
+
+ipcMain.on("cbt-exit-ack", (event) => {
+  if (mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents) {
+    clearTimeout(exitAckTimer);
+  }
+});
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     // === MODE KIOSK & ALWAYS ON TOP ===
@@ -347,23 +394,7 @@ function createWindow() {
       // Langkah 2: Ctrl+B ditekan setelah Ctrl+C — tampilkan konfirmasi lalu keluar
       exitSequenceStep = 0;
       clearTimeout(exitSequenceTimer);
-      dialog
-        .showMessageBox(mainWindow, {
-          type: "question",
-          buttons: ["Batal", "Ya, Keluar"],
-          defaultId: 0,
-          cancelId: 0,
-          title: "Konfirmasi Keluar",
-          message: "Apakah Anda yakin ingin keluar dari aplikasi ujian?",
-          noLink: true,
-        })
-        .then((result) => {
-          if (result.response === 1) {
-            // Lepas semua pembatasan sebelum keluar
-            globalShortcut.unregisterAll();
-            app.quit();
-          }
-        });
+      requestExitFromShortcut();
       event.preventDefault();
       return;
     }
@@ -798,13 +829,78 @@ ipcMain.handle("precheck-internet", async () => {
   return { connected: false, type: "none", name: "Tidak Terhubung" };
 });
 
-// --- IPC: PRECHECK — LUNCURKAN UJIAN ---
-ipcMain.handle("precheck-launch-exam", () => {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    // Panaskan model deteksi kamera selagi siswa masuk ke halaman ujian
-    cameraMonitor.prepare();
-    mainWindow.loadURL(EXAM_URL);
+// --- IPC: PRECHECK — APLIKASI LAIN YANG HARUS DITUTUP ---
+// Browser, PDF, Word/PPT, chat, dan remote desktop harus tertutup sebelum ujian.
+// Pemindaian dan penutupan hanya boleh diminta dari halaman pengecekan (file://),
+// bukan dari halaman ujian.
+const appsGuard = createAppsGuard();
+
+function fromPrecheck(event) {
+  return (
+    mainWindow &&
+    !mainWindow.isDestroyed() &&
+    event.sender === mainWindow.webContents &&
+    mainWindow.webContents.getURL().startsWith("file:")
+  );
+}
+
+ipcMain.handle("apps-scan", async (event) => {
+  if (!fromPrecheck(event)) return [];
+  return summarizeApps(await appsGuard.scan());
+});
+
+async function waitUntilClosed(timeoutMs) {
+  const end = Date.now() + timeoutMs;
+  let left = await appsGuard.scan();
+  while (left.length > 0 && Date.now() < end) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    left = await appsGuard.scan();
   }
+  return left;
+}
+
+// Konfirmasi lewat dialog asli sistem (bukan halaman), lalu tutup. force=false
+// meminta aplikasi menutup diri (ada kesempatan menyimpan); force=true memaksa.
+ipcMain.handle("apps-close", async (event, force) => {
+  if (!fromPrecheck(event)) return { cancelled: true, remaining: [] };
+  const found = await appsGuard.scan();
+  if (found.length === 0) return { cancelled: false, remaining: [] };
+
+  const forced = force === true;
+  const { response } = await dialog.showMessageBox(mainWindow, {
+    type: "warning",
+    buttons: ["Batal", forced ? "Tutup Paksa" : "Tutup Aplikasi"],
+    defaultId: 0,
+    cancelId: 0,
+    title: forced ? "Tutup paksa aplikasi lain" : "Tutup aplikasi lain",
+    message: forced
+      ? "Aplikasi berikut belum tertutup dan akan dipaksa ditutup:"
+      : "Aplikasi berikut akan ditutup agar ujian bisa dimulai:",
+    detail:
+      found.map((a) => `• ${a.label}`).join("\n") +
+      (forced
+        ? "\n\nPekerjaan yang belum disimpan akan hilang."
+        : "\n\nSimpan pekerjaan Anda lebih dulu. Dokumen yang belum disimpan dapat meminta konfirmasi atau hilang."),
+    noLink: true,
+  });
+  if (response !== 1) return { cancelled: true, remaining: summarizeApps(found) };
+
+  await appsGuard.close(found, { force: forced });
+  const left = await waitUntilClosed(forced ? 3000 : 6000);
+  return { cancelled: false, remaining: summarizeApps(left) };
+});
+
+// --- IPC: PRECHECK — LUNCURKAN UJIAN ---
+// Ujian hanya dimulai bila tidak ada aplikasi dari daftar yang masih terbuka
+// (dicek ulang di sini, bukan hanya di halaman pengecekan).
+ipcMain.handle("precheck-launch-exam", async (event) => {
+  if (!fromPrecheck(event)) return { ok: false, blocked: [] };
+  const blocked = await appsGuard.scan();
+  if (blocked.length > 0) return { ok: false, blocked: summarizeApps(blocked) };
+  // Panaskan model deteksi kamera selagi siswa masuk ke halaman ujian
+  cameraMonitor.prepare();
+  mainWindow.loadURL(EXAM_URL);
+  return { ok: true };
 });
 
 // --- IPC: GET WIFI INFO (koneksi saat ini) ---

@@ -96,6 +96,21 @@
       cursor: pointer;
     }
     .update-btn[hidden] { display: none; }
+    .notice-card {
+      margin-top: 14px; padding: 12px 16px; border-radius: 12px;
+      background: #eff6ff; border: 1px solid #bfdbfe;
+    }
+    .notice-title { font-size: 13px; font-weight: 700; color: #1d4ed8; }
+    .notice-text { font-size: 12.5px; color: var(--text); margin-top: 3px; line-height: 1.55; }
+    .apps-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    .apps-actions[hidden] { display: none; }
+    .apps-btn {
+      border: 0; border-radius: 8px; background: var(--primary); color: #fff;
+      font-size: 12.5px; font-weight: 600; padding: 7px 14px; cursor: pointer;
+    }
+    .apps-btn.danger { background: #dc2626; }
+    .apps-btn[hidden] { display: none; }
+    .apps-btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .header-title {
       font-size: 22px;
       font-weight: 700;
@@ -158,6 +173,7 @@
     .icon-disp  { background: rgba( 20, 184, 166, 0.14); }
     .icon-sound { background: rgba(234, 179,   8, 0.16); }
     .icon-cam   { background: rgba(236,  72, 153, 0.14); }
+    .icon-apps  { background: rgba(244,  63,  94, 0.14); }
     .icon-net   { background: rgba( 34, 197,  94, 0.14); }
     .icon-srv   { background: rgba( 14, 165, 233, 0.14); }
     .icon-time  { background: rgba( 99, 102, 241, 0.14); }
@@ -351,6 +367,19 @@
     </div>
 
     <div class="check-item">
+      <div class="item-icon icon-apps">🧹</div>
+      <div class="item-body">
+        <div class="item-label">Aplikasi lain <span class="item-req">· browser, PDF, Word/PPT, chat</span></div>
+        <div class="item-value loading" id="val-apps">Memeriksa...</div>
+        <div class="apps-actions" id="apps-actions" hidden>
+          <button type="button" class="apps-btn" id="apps-close-btn">Tutup aplikasi ini</button>
+          <button type="button" class="apps-btn danger" id="apps-force-btn" hidden>Tutup paksa</button>
+        </div>
+      </div>
+      <div class="item-status" id="status-apps"><div class="spinner"></div></div>
+    </div>
+
+    <div class="check-item">
       <div class="item-icon icon-net">🌐</div>
       <div class="item-body">
         <div class="item-label">Koneksi Internet <span class="item-req">· harus terhubung</span></div>
@@ -385,6 +414,16 @@
     <div id="status-note">Mohon tunggu, sistem sedang diperiksa...</div>
   </div>
 
+  <div class="notice-card" id="camera-notice">
+    <div class="notice-title">Tentang kamera selama ujian</div>
+    <div class="notice-text">
+      Kamera dipakai untuk memeriksa apakah wajah Anda terlihat, apakah Anda tertidur atau tidak
+      menghadap layar, dan apakah ada lebih dari satu orang di depan kamera. Gambar hanya diproses
+      di komputer ini dan <strong>tidak disimpan maupun dikirim</strong> ke server. Yang dilaporkan
+      ke guru hanya jenis kejadiannya (misalnya &ldquo;wajah tidak terdeteksi&rdquo;) beserta waktunya.
+    </div>
+  </div>
+
   <div class="app-footer">CBT Teladan · SMA Negeri 1 Yogyakarta</div>
 </div>
 
@@ -392,7 +431,7 @@
   "use strict";
 
   const REQ = { cpu_cores: 2, ram_mb: 2048, display_w: 800, display_h: 600 };
-  const results = { os: null, cpu: null, ram: null, display: null, internet: null, server: null, time: null };
+  const results = { os: null, cpu: null, ram: null, display: null, internet: null, server: null, time: null, apps: null };
   const SLOW_SERVER_MS = 2000;
   const warned = new Set(); // komponen yang lulus tetapi perlu diperhatikan (mis. server lambat)
 
@@ -441,9 +480,14 @@
     const btn  = document.getElementById('run-btn');
     const note = document.getElementById('status-note');
     const failCount = Object.values(results).filter(v => v === false).length;
-    btn.disabled = false;
-    btn.classList.add('ready');
-    if (failCount === 0 && warned.size > 0) {
+    // Ujian tidak bisa dimulai selama masih ada aplikasi lain (browser, PDF, dll.) yang terbuka
+    const appsBlocking = results.apps === false;
+    btn.disabled = appsBlocking;
+    btn.classList.toggle('ready', !appsBlocking);
+    if (appsBlocking) {
+      note.textContent = 'Tutup aplikasi lain yang tercantum agar ujian bisa dimulai.';
+      note.style.color = '#d97706';
+    } else if (failCount === 0 && warned.size > 0) {
       note.textContent = `Perhatian: ${warned.size} komponen perlu diperhatikan. Informasikan ke pengawas jika diperlukan.`;
       note.style.color = '#d97706';
     } else if (failCount === 0) {
@@ -455,7 +499,49 @@
     }
   }
 
+  // ── Aplikasi lain yang harus ditutup ──
+  let appsBusy = false;
+  let appsGraceTried = false;
+
+  function renderApps(list) {
+    const actions = document.getElementById('apps-actions');
+    if (!list || list.length === 0) {
+      actions.hidden = true;
+      appsGraceTried = false;
+      setCheck('apps', true, 'Tidak ada aplikasi lain yang perlu ditutup');
+      return;
+    }
+    setCheck('apps', false, 'Tutup dulu: ' + list.map(a => a.label).join(', '));
+    actions.hidden = false;
+    document.getElementById('apps-force-btn').hidden = !appsGraceTried;
+  }
+
+  async function refreshApps() {
+    if (appsBusy || !window.cbtPrecheck?.scanApps) return;
+    try { renderApps(await window.cbtPrecheck.scanApps()); } catch { /* abaikan */ }
+  }
+
+  async function closeApps(force) {
+    if (appsBusy) return;
+    appsBusy = true;
+    const buttons = [document.getElementById('apps-close-btn'), document.getElementById('apps-force-btn')];
+    buttons.forEach(b => { b.disabled = true; });
+    try {
+      const r = await window.cbtPrecheck.closeApps(force);
+      if (!r.cancelled) appsGraceTried = !force;
+      renderApps(r.remaining);
+    } catch { /* abaikan */ }
+    buttons.forEach(b => { b.disabled = false; });
+    appsBusy = false;
+  }
+
+  document.getElementById('apps-close-btn').addEventListener('click', () => closeApps(false));
+  document.getElementById('apps-force-btn').addEventListener('click', () => closeApps(true));
+  // Pindai ulang tiap 3 detik: status ikut hijau saat aplikasi ditutup manual
+  setInterval(refreshApps, 3000);
+
   async function runChecks() {
+    refreshApps();
     // Waktu — tidak perlu IPC, selalu lulus
     const now = new Date();
     const timeStr = `${DAYS[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()]} ${now.getFullYear()}` +
@@ -463,7 +549,7 @@
     setCheck('time', true, timeStr);
 
     if (!window.cbtPrecheck) {
-      ['os','cpu','ram','display','internet','server'].forEach(id =>
+      ['os','cpu','ram','display','internet','server','apps'].forEach(id =>
         setCheck(id, false, 'API tidak tersedia — jalankan via Electron')
       );
       setOptional('webcam', false, 'Tidak terdeteksi');
@@ -554,7 +640,14 @@
     btn.textContent = '⏳  Memuat ujian...';
     note.textContent = 'Membuka halaman ujian, harap tunggu...';
     note.style.color = '#64748b';
-    await window.cbtPrecheck.launchExam();
+    const launched = await window.cbtPrecheck.launchExam();
+    if (launched && launched.ok === false) {
+      // Masih ada aplikasi lain yang terbuka: kembali ke daftar pengecekan
+      btn.classList.remove('launching');
+      btn.innerHTML = '▶&nbsp;&nbsp;MULAI UJIAN';
+      renderApps(launched.blocked);
+      evaluateAll();
+    }
   });
 
   // Nomor versi aplikasi dikirim main.js lewat query string (?v=x.y.z)

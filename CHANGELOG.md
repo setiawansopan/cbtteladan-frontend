@@ -1,5 +1,21 @@
 # Changelog — CBT Teladan
 
+## v5.1.0
+
+### ✨ Features
+
+- **Aplikasi lain ditutup sebelum ujian.** Halaman pengecekan sistem kini punya baris "Aplikasi lain": browser (Chrome, Edge, Firefox, Safari, dan lainnya), Word/Excel/PowerPoint/WPS/LibreOffice, pembaca PDF, aplikasi chat (WhatsApp, Telegram, Discord), dan remote desktop (AnyDesk, TeamViewer) yang masih terbuka ditampilkan, dan tombol **MULAI UJIAN** terkunci sampai semuanya tertutup. Tombol **Tutup aplikasi ini** meminta konfirmasi lewat dialog sistem lalu menutup baik-baik (ada kesempatan menyimpan); bila ada yang bertahan muncul **Tutup paksa** dengan konfirmasi kedua. Status diperbarui otomatis tiap 3 detik, dan server aplikasi memeriksa ulang saat tombol mulai ditekan. Aplikasi ini sendiri tidak pernah ditutup.
+
+- **Deteksi aktivitas peserta lewat kamera, sepenuhnya di komputer.** Tiap 1–5 menit (acak), 2–3 gambar kecil dari preview kamera dianalisis di jendela tersembunyi tanpa akses jaringan (model wajah kecil, offline), lalu langsung dibuang. Hanya bila gambar berturut-turut sepakat, satu temuan dilaporkan ke guru: **tampak tertidur**, **tidak fokus ke layar**, **lebih dari satu wajah**, atau **wajah tidak terdeteksi**. Tidak ada gambar yang disimpan atau dikirim ke server; temuan hanya dicatat untuk ditinjau guru dan tidak menghitung ke batas pelanggaran. Perangkat lambat otomatis memakai 2 gambar atau menonaktifkan deteksi agar ujian tidak terganggu. Kamera tidak tersedia atau ditolak: ujian tetap berjalan. Halaman pengecekan menampilkan pemberitahuan yang menjelaskan hal ini kepada siswa.
+
+- **Kunci keluar.** Bila ujian mewajibkannya (diatur guru atau admin), siswa harus memasukkan kunci dari pengawas untuk menutup aplikasi, baik lewat tombol Keluar maupun pintasan rahasia. Kunci diperiksa di server; lima kali salah mengunci sementara 60 detik dan setiap percobaan salah tercatat untuk guru. Tanpa koneksi, aplikasi tidak bisa memeriksa kunci sehingga tidak bisa ditutup sampai terhubung lagi. Tanpa ujian yang mewajibkan kunci, keluar seperti biasa. **Butuh server dengan fitur kunci keluar** (server lama tidak mewajibkan apa pun).
+
+### 🔧 Perubahan teknis
+
+- Berkas baru: `apps-guard.js`, `camera-analysis.js`, `camera-monitor.js`, `detector.html`, `detector.js`, `detector-preload.js`, `vendor/face-api.js`, dan `models/` (pustaka `@vladmandic/face-api` 1.7.15, MIT, lihat `vendor/README.md`). Ukuran installer bertambah sekitar 1,6 MB.
+- Pintasan rahasia Ctrl+C lalu Ctrl+B di halaman ujian kini memakai alur taskbar (konfirmasi lalu kunci keluar). Dialog bawaan hanya dipakai di luar halaman ujian atau bila taskbar tidak menjawab.
+- Pengujian otomatis (`npm test`) mencakup analisis kamera dan penutupan aplikasi.
+
 ## v5.0.2
 
 ### ✨ Features

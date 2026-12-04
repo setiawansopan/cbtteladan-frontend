@@ -530,6 +530,53 @@
       background: #6b7280 !important;
       cursor: not-allowed !important;
     }
+
+    /* === MODAL KUNCI KELUAR === */
+    #cbt-key-modal {
+      display: none;
+      position: fixed !important;
+      inset: 0 !important;
+      background: rgba(0,0,0,0.78) !important;
+      z-index: 2147483646 !important;
+      align-items: center !important;
+      justify-content: center !important;
+      backdrop-filter: blur(6px) !important;
+      -webkit-backdrop-filter: blur(6px) !important;
+    }
+    #cbt-key-modal.open {
+      display: flex !important;
+    }
+    #cbt-key-input {
+      width: 100% !important;
+      box-sizing: border-box !important;
+      padding: 12px 14px !important;
+      margin: 0 0 8px !important;
+      border-radius: 8px !important;
+      border: 1px solid #374151 !important;
+      background: #0f172a !important;
+      color: #fff !important;
+      font-size: 22px !important;
+      font-weight: 700 !important;
+      letter-spacing: 0.3em !important;
+      text-align: center !important;
+      text-transform: uppercase !important;
+      font-family: ui-monospace, Consolas, monospace !important;
+      outline: none !important;
+    }
+    #cbt-key-input:focus {
+      border-color: #ef4444 !important;
+      box-shadow: 0 0 0 3px rgba(239,68,68,0.25) !important;
+    }
+    #cbt-key-input:disabled {
+      opacity: 0.5 !important;
+    }
+    #cbt-key-error {
+      min-height: 20px !important;
+      margin: 0 0 18px !important;
+      font-size: 13px !important;
+      color: #f87171 !important;
+      line-height: 1.5 !important;
+    }
   `;
   document.head.appendChild(style);
 
@@ -775,6 +822,8 @@
     // Cek modal keluar kita sendiri
     const exitModal = document.getElementById("cbt-exit-modal");
     if (exitModal && exitModal.classList.contains("open")) return true;
+    const keyModal = document.getElementById("cbt-key-modal");
+    if (keyModal && keyModal.classList.contains("open")) return true;
 
     // SweetAlert v2: class-based detection (class dihapus saat modal ditutup)
     const swal2 = document.querySelector(
@@ -853,6 +902,178 @@
   `;
   document.body.appendChild(exitModal);
 
+  // === KUNCI KELUAR ===
+  // Selama ada ujian yang berlangsung dan kunci keluarnya aktif, siswa wajib memasukkan
+  // kunci dari pengawas untuk menutup aplikasi. Pemeriksaan dilakukan di server.
+  const keyModal = document.createElement("div");
+  keyModal.id = "cbt-key-modal";
+  keyModal.innerHTML = `
+    <div class="cbt-exit-modal-card">
+      <span class="cbt-exit-modal-icon">${ICON.power}</span>
+      <h2 class="cbt-exit-modal-title">Kunci Keluar</h2>
+      <p class="cbt-exit-modal-msg" id="cbt-key-msg">Masukkan kunci keluar dari pengawas<br>untuk menutup aplikasi ujian.</p>
+      <input id="cbt-key-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" aria-label="Kunci keluar" />
+      <p id="cbt-key-error" role="alert"></p>
+      <div class="cbt-exit-modal-btns">
+        <button id="cbt-key-cancel" class="cbt-exit-btn-cancel">Batal</button>
+        <button id="cbt-key-submit" class="cbt-exit-btn-confirm">Keluar</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(keyModal);
+
+  const keyInput = document.getElementById("cbt-key-input");
+  const keyError = document.getElementById("cbt-key-error");
+  const keyMsg = document.getElementById("cbt-key-msg");
+  const keySubmit = document.getElementById("cbt-key-submit");
+  const keyCancel = document.getElementById("cbt-key-cancel");
+  let keyLockTimer = null;
+
+  function doExit() {
+    if (window.cbtTaskbar && window.cbtTaskbar.requestExit) {
+      window.cbtTaskbar.requestExit();
+    }
+  }
+
+  function xsrfCookie() {
+    const cookie = document.cookie.split("; ").find((c) => c.startsWith("XSRF-TOKEN="));
+    return cookie ? decodeURIComponent(cookie.split("=")[1]) : "";
+  }
+
+  function closeKeyModal() {
+    clearInterval(keyLockTimer);
+    keyModal.classList.remove("open");
+    keyInput.value = "";
+    keyError.textContent = "";
+  }
+
+  function setKeyBusy(busy) {
+    keyInput.disabled = busy;
+    keySubmit.disabled = busy;
+  }
+
+  // Penguncian sementara setelah terlalu banyak kunci salah: hitung mundur lalu buka lagi
+  function startKeyLock(seconds) {
+    clearInterval(keyLockTimer);
+    let left = seconds;
+    setKeyBusy(true);
+    const tick = () => {
+      if (left <= 0) {
+        clearInterval(keyLockTimer);
+        keyError.textContent = "";
+        setKeyBusy(false);
+        keyInput.focus();
+        return;
+      }
+      keyError.textContent = "Terlalu banyak percobaan. Coba lagi dalam " + left + " detik.";
+      left -= 1;
+    };
+    tick();
+    keyLockTimer = setInterval(tick, 1000);
+  }
+
+  function openKeyModal(offline) {
+    clearInterval(keyLockTimer);
+    keyModal.classList.add("open");
+    keyInput.value = "";
+    keyError.textContent = "";
+    setKeyBusy(false);
+    if (offline) {
+      keyMsg.innerHTML = "Tidak dapat memeriksa kunci keluar.<br>Pastikan perangkat terhubung ke internet.";
+      keyInput.style.display = "none";
+      keySubmit.textContent = "Coba lagi";
+      keySubmit.dataset.mode = "retry";
+    } else {
+      keyMsg.innerHTML = "Masukkan kunci keluar dari pengawas<br>untuk menutup aplikasi ujian.";
+      keyInput.style.display = "";
+      keySubmit.textContent = "Keluar";
+      keySubmit.dataset.mode = "verify";
+      keyInput.focus();
+    }
+  }
+
+  // Wajib kunci? 401/403/419 = belum login atau bukan siswa: tidak ada ujian yang perlu dijaga.
+  async function exitKeyRequired() {
+    try {
+      const r = await fetch("/siswa/exit-key/required", {
+        headers: { Accept: "application/json" },
+        credentials: "same-origin",
+      });
+      if (r.status === 401 || r.status === 403 || r.status === 419) return { required: false };
+      if (!r.ok) return { error: true };
+      const body = await r.json();
+      return { required: body.required === true };
+    } catch {
+      return { error: true };
+    }
+  }
+
+  async function proceedExit() {
+    const status = await exitKeyRequired();
+    if (status.error) return openKeyModal(true);
+    if (!status.required) return doExit();
+    openKeyModal(false);
+  }
+
+  async function submitKey() {
+    if (keySubmit.dataset.mode === "retry") {
+      keySubmit.disabled = true;
+      await proceedExit();
+      keySubmit.disabled = false;
+      return;
+    }
+    const key = keyInput.value.trim();
+    if (!key) {
+      keyError.textContent = "Masukkan kunci keluar.";
+      keyInput.focus();
+      return;
+    }
+    setKeyBusy(true);
+    keyError.textContent = "Memeriksa...";
+    try {
+      const r = await fetch("/siswa/exit-key/verify", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          "X-XSRF-TOKEN": xsrfCookie(),
+        },
+        body: JSON.stringify({ key }),
+      });
+      const body = await r.json().catch(() => ({}));
+      if (r.ok && body.ok === true) {
+        keyError.textContent = "";
+        return doExit();
+      }
+      if (r.status === 429) {
+        keyInput.value = "";
+        return startKeyLock(Number(body.locked_seconds) || 60);
+      }
+      if (r.status === 422 && body.ok === false) {
+        keyError.textContent = "Kunci salah. Sisa percobaan: " + (body.remaining_attempts ?? 0) + ".";
+      } else if (r.status === 419) {
+        keyError.textContent = "Sesi habis. Muat ulang halaman, lalu coba lagi.";
+      } else {
+        keyError.textContent = "Gagal memeriksa kunci. Coba lagi.";
+      }
+    } catch {
+      keyError.textContent = "Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.";
+    }
+    keyInput.value = "";
+    setKeyBusy(false);
+    keyInput.focus();
+  }
+
+  keyInput.addEventListener("input", () => {
+    keyInput.value = keyInput.value.toUpperCase();
+  });
+  keyInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") submitKey();
+  });
+  keySubmit.addEventListener("click", submitKey);
+  keyCancel.addEventListener("click", closeKeyModal);
+
   const exitCancelBtn = document.getElementById("cbt-exit-cancel-btn");
   const exitConfirmBtn = document.getElementById("cbt-exit-confirm-btn");
 
@@ -874,11 +1095,8 @@
   });
 
   exitConfirmBtn.addEventListener("click", async () => {
-    exitConfirmBtn.disabled = true;
-    exitConfirmBtn.textContent = "Keluar...";
-    if (window.cbtTaskbar && window.cbtTaskbar.requestExit) {
-      await window.cbtTaskbar.requestExit();
-    }
+    closeExitModal();
+    await proceedExit();
   });
 
   // Fungsi utama: coba Swal dulu, fallback ke modal kustom
@@ -899,12 +1117,8 @@
         focusConfirm: false,
         focusCancel: true,
       }).then((result) => {
-        if (
-          result.isConfirmed &&
-          window.cbtTaskbar &&
-          window.cbtTaskbar.requestExit
-        ) {
-          window.cbtTaskbar.requestExit();
+        if (result.isConfirmed) {
+          proceedExit();
         }
       });
     } else {
@@ -920,6 +1134,13 @@
     } else {
       window.location.reload();
     }
+  });
+
+  // Permintaan keluar dari pintasan rahasia (Ctrl+C lalu Ctrl+B) memakai alur yang sama,
+  // termasuk kunci keluar. Taskbar menjawab (ack) agar main.js tahu alurnya berjalan.
+  window.addEventListener("cbt-exit-request", () => {
+    if (window.cbtTaskbar && window.cbtTaskbar.ackExit) window.cbtTaskbar.ackExit();
+    showExitConfirm();
   });
 
   const exitBtn = document.getElementById("cbt-exit-btn");
