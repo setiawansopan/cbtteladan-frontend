@@ -1,6 +1,6 @@
 {
   "name": "cbt-teladan",
-  "version": "5.0.2",
+  "version": "5.1.0",
   "description": "Aplikasi Ujian Resmi SMA Negeri 1 Yogyakarta",
   "main": "main.js",
   "scripts": {
@@ -45,6 +45,15 @@
       "assets/*.png",
       "signature.js",
       "update-check.js",
+      "apps-guard.js",
+      "camera-analysis.js",
+      "camera-monitor.js",
+      "detector.html",
+      "detector.js",
+      "detector-preload.js",
+      "vendor/face-api.js",
+      "models/*.json",
+      "models/*.bin",
       "app-secret.js",
       "package.json"
     ],
