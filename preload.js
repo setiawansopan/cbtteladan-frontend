@@ -100,3 +100,10 @@ contextBridge.exposeInMainWorld("cbtTaskbar", {
   // Request keluar dari aplikasi (konfirmasi via SweetAlert di renderer, lalu panggil ini)
   requestExit: () => ipcRenderer.invoke("request-exit"),
 });
+
+// === BRIDGE DETEKSI KAMERA ===
+// Halaman ujian mengirim beberapa gambar kecil dari preview kamera; hasilnya
+// hanya berupa satu temuan (atau null). Gambar diproses di komputer ini dan tidak dikirim ke server.
+contextBridge.exposeInMainWorld("cbtCamera", {
+  analyze: (frames) => ipcRenderer.invoke("camera-analyze", frames),
+});

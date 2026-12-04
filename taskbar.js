@@ -938,6 +938,92 @@
   // Update baterai setiap 30 detik
   setInterval(updateBatteryInfo, 30000);
 
+  // === 10a. DETEKSI AKTIVITAS PESERTA LEWAT KAMERA (DI PERANGKAT) ===
+  // Memakai aliran kamera yang sama dengan preview di bawah. Tiap 1-5 menit (acak)
+  // diambil 2-3 gambar kecil berjarak 1,5 detik, dianalisis di komputer ini (main.js ->
+  // jendela pendeteksi), lalu dibuang. Gambar TIDAK disimpan atau dikirim; yang dikirim
+  // ke server hanya jenis temuan (tidur, tidak fokus, dua wajah, wajah hilang) bila gambar
+  // yang berturut-turut sepakat. Jeda di bawah sama dengan camera-analysis.js (nextDelayMs).
+  const CAM_MIN_DELAY_MS = 60000;
+  const CAM_MAX_DELAY_MS = 300000;
+  const CAM_FRAME_GAP_MS = 1500;
+  const CAM_MAX_WIDTH = 320;
+
+  function startCameraMonitor(video) {
+    const match = location.pathname.match(/^\/siswa\/exams\/(\d+)\/take\b/);
+    if (!match || !window.cbtCamera || !window.cbtCamera.analyze) return;
+    const examId = match[1];
+    let frameCount = 3;
+
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    function captureFrame() {
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      if (!vw || !vh) return null;
+      const scale = Math.min(1, CAM_MAX_WIDTH / vw);
+      const w = Math.round(vw * scale);
+      const h = Math.round(vh * scale);
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(video, 0, 0, w, h);
+      return { width: w, height: h, data: ctx.getImageData(0, 0, w, h).data.buffer };
+    }
+
+    function xsrfToken() {
+      const cookie = document.cookie.split("; ").find((c) => c.startsWith("XSRF-TOKEN="));
+      return cookie ? decodeURIComponent(cookie.split("=")[1]) : "";
+    }
+
+    async function report(type) {
+      try {
+        await fetch(`/siswa/exams/${examId}/violation`, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            "X-XSRF-TOKEN": xsrfToken(),
+          },
+          body: JSON.stringify({ type, duration: 0, occurred_at: new Date().toISOString() }),
+        });
+      } catch {
+        // Gagal melapor tidak boleh mengganggu ujian
+      }
+    }
+
+    function schedule() {
+      const delay =
+        CAM_MIN_DELAY_MS + Math.floor(Math.random() * (CAM_MAX_DELAY_MS - CAM_MIN_DELAY_MS + 1));
+      setTimeout(run, delay);
+    }
+
+    async function run() {
+      try {
+        if (video.readyState < 2) return schedule();
+        const frames = [];
+        for (let i = 0; i < frameCount; i++) {
+          const frame = captureFrame();
+          if (frame) frames.push(frame);
+          if (i < frameCount - 1) await sleep(CAM_FRAME_GAP_MS);
+        }
+        const result = frames.length >= 2 ? await window.cbtCamera.analyze(frames) : null;
+        if (result) {
+          // 0 = perangkat terlalu lambat: berhenti diam-diam agar ujian tidak terganggu
+          frameCount = result.frameCount;
+          if (result.finding) await report(result.finding);
+        }
+      } catch {
+        // Kamera/deteksi bermasalah tidak boleh mengganggu ujian
+      }
+      if (frameCount >= 2) schedule();
+    }
+
+    schedule();
+  }
+
   // === 10. WEBCAM PREVIEW (EFEK PSIKOLOGIS PENGAWASAN) ===
   (async function () {
     try {
@@ -1020,7 +1106,9 @@
       `;
       document.body.appendChild(wrap);
 
-      document.getElementById("cbt-cam-video").srcObject = stream;
+      const camVideo = document.getElementById("cbt-cam-video");
+      camVideo.srcObject = stream;
+      startCameraMonitor(camVideo);
     } catch {
       // Kamera tidak tersedia atau akses ditolak — tidak ditampilkan
     }

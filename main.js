@@ -15,6 +15,7 @@ const fs = require("fs");
 const os = require("os");
 const { signRequest } = require("./signature");
 const updateCheck = require("./update-check");
+const cameraMonitor = require("./camera-monitor");
 
 // Kunci tanda tangan request, ditulis saat build oleh scripts/write-secret.js
 // dari secret CBT_APP_SECRET. Tidak ada di repo; build tanpa kunci tidak
@@ -28,6 +29,9 @@ try {
 
 // URL ujian yang akan dimuat
 const EXAM_URL = "https://cbtteladan.com";
+
+// Skema khusus untuk jendela pendeteksi kamera (harus didaftarkan sebelum app ready)
+cameraMonitor.registerScheme();
 
 // === PENANDA IDENTIFIKASI ELECTRON CLIENT ===
 // Server mengenali aplikasi ini melalui:
@@ -553,6 +557,7 @@ function createWindow() {
   // Ketika window ditutup, bersihkan referensi
   mainWindow.on("closed", () => {
     mainWindow = null;
+    cameraMonitor.destroy();
   });
 }
 
@@ -796,6 +801,8 @@ ipcMain.handle("precheck-internet", async () => {
 // --- IPC: PRECHECK — LUNCURKAN UJIAN ---
 ipcMain.handle("precheck-launch-exam", () => {
   if (mainWindow && !mainWindow.isDestroyed()) {
+    // Panaskan model deteksi kamera selagi siswa masuk ke halaman ujian
+    cameraMonitor.prepare();
     mainWindow.loadURL(EXAM_URL);
   }
 });
@@ -1174,6 +1181,13 @@ app.whenReady().then(() => {
     callback(permission === "media");
   });
 
+  // Deteksi kamera di perangkat: halaman ujian mengirim gambar lewat IPC,
+  // gambar diproses di jendela tersembunyi lalu dibuang (tidak disimpan/dikirim).
+  cameraMonitor.registerIpc(
+    () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null),
+    EXAM_URL,
+  );
+
   createWindow();
 
   // === CEK DUAL MONITOR SAAT STARTUP ===
@@ -1212,6 +1226,7 @@ app.on("window-all-closed", () => {
 // Bersihkan global shortcut dan overlay saat app akan keluar
 app.on("will-quit", () => {
   globalShortcut.unregisterAll();
+  cameraMonitor.destroy();
   // Tutup semua overlay monitor sekunder
   overlayWindows.forEach((w) => {
     if (w && !w.isDestroyed()) {
