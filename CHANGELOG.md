@@ -1,5 +1,9 @@
 # Changelog — CBT Teladan
 
+## v5.2.2
+
+- **Perbaikan "Unduh & Pasang".** Di 5.2.0 dan 5.2.1 tombol selalu gagal dengan pesan "Daftar checksum rilis tidak bisa diambil" karena Electron menolak pengambilan dengan alihan manual (GitHub selalu mengalihkan unduhan ke CDN-nya). Kini memakai `net.request` (`net-fetch.js`) yang tetap memeriksa tiap lompatan alihan dan mengikuti proxy sistem. Dicoba di Electron asli terhadap server lokal dan rilis GitHub sungguhan (daftar checksum berhasil diambil). **Perangkat 5.2.0/5.2.1 perlu diperbarui manual sekali lagi ke 5.2.2**; setelah itu tombol berfungsi.
+
 ## v5.2.1
 
 - **Pengecekan aplikasi lain disederhanakan.** Hanya browser, PDF, Word/Excel/PowerPoint, dan sejenisnya yang diminta ditutup; aplikasi latar belakang (WhatsApp, Telegram, Discord, AnyDesk, TeamViewer, RustDesk) tidak lagi diperiksa karena sering masih berjalan di tray tanpa disadari siswa. Tombol "Tutup aplikasi ini" dan "Tutup paksa" dihapus: aplikasi hanya menampilkan peringatan dan siswa menutupnya sendiri. Kotak penjelasan kamera di halaman pengecekan dihapus (disosialisasikan panitia).
