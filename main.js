@@ -16,6 +16,7 @@ const os = require("os");
 const { signRequest } = require("./signature");
 const updateCheck = require("./update-check");
 const selfUpdate = require("./self-update");
+const { createNetFetch } = require("./net-fetch");
 const cameraMonitor = require("./camera-monitor");
 const { createAppsGuard, summarize: summarizeApps } = require("./apps-guard");
 
@@ -785,7 +786,7 @@ let updateRunning = false;
 
 function updater() {
   return selfUpdate.createUpdater({
-    fetch: (url, opts) => net.fetch(url, opts),
+    fetch: createNetFetch(net),
     platform: process.platform,
     arch: process.arch,
     env: process.env,
