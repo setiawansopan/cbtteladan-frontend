@@ -9,6 +9,8 @@
 
 - **Tombol "Tutup Aplikasi" di halaman pengecekan.** Bila masih ada aplikasi lain yang tak bisa ditutup, siswa kini punya jalan keluar (dengan konfirmasi) alih-alih terjebak di halaman pengecekan. Ujian yang sedang berjalan tetap memakai kunci keluar.
 
+- **Ikon Windows diperbaiki.** Pintasan desktop dan taskbar sebelumnya bisa menampilkan ikon Electron karena .exe tidak pernah diberi ikon aplikasi; kini ikon CBT Teladan dipasang ke .exe saat build (rcedit). Berlaku setelah memasang versi ini; bila ikon lama masih tampil, itu cache ikon Windows (restart Explorer atau komputer).
+
 ### 🔧 Perubahan teknis
 
 - Berkas baru `self-update.js` (masuk `build.files`) dengan tes `test/self-update.test.js`. Workflow rilis kini juga mengunggah `SHA256SUMS.txt`.
