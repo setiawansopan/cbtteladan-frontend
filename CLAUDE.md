@@ -88,6 +88,11 @@ admin in Aplikasi Siswa: `desktop.latest`/`desktop.url`, `minimum`) and compares
 `UpdateCheck.kt`). The precheck page shows a card; taskbar.js gets `__CBT_UPDATE__` ("1"/"0") for a
 small marker. The download URL never crosses to the renderer: `open-update-url` opens only the
 https URL main stored. Failures are silent. `update-check.js` must stay in `build.files`.
+**Unduh & Pasang (5.2.0):** `self-update.js` downloads the installer from the hard-coded GitHub release
+(`github.com/setiawansopan/cbtteladan-frontend`, https + host allowlist checked on every redirect), verifies SHA-256
+against the release's `SHA256SUMS.txt` (generated in the workflow's release job), then installs (Windows NSIS `/S`,
+Linux AppImage replace, macOS opens the DMG). IPC `update-install` is precheck-only and installs only the version
+main stored from `/app-update`. Keep `self-update.js` in `build.files`; release asset names must match `assetName()`.
 
 ## Exit key (5.1.0)
 
