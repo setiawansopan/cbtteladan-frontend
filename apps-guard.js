@@ -1,15 +1,15 @@
 "use strict";
 
 /**
- * Daftar aplikasi lain yang harus ditutup sebelum ujian dimulai (browser,
- * dokumen/PDF, chat, dan remote desktop), beserta pemindai dan penutupnya.
+ * Daftar aplikasi lain yang harus ditutup sebelum ujian dimulai (browser dan
+ * dokumen/PDF), beserta pemindainya. Aplikasi latar belakang seperti chat dan
+ * remote desktop sengaja tidak diperiksa (sering masih jalan di tray tanpa
+ * disadari siswa). Aplikasi tidak menutup apa pun sendiri: siswa yang menutup.
  *
  * Modul murni (tanpa Electron) supaya bisa diuji dengan `node --test`.
  * Pemanggilan proses lewat `run(cmd, args)` yang disuntikkan, tanpa shell.
  *
- * Keamanan: nama aplikasi yang dikirim ke osascript berasal dari daftar di
- * bawah ini, bukan dari keluaran daftar proses, sehingga tidak bisa disisipi
- * perintah. Proses milik aplikasi ini sendiri tidak pernah ditutup.
+ * Proses milik aplikasi ini sendiri tidak pernah dianggap.
  */
 
 const { execFile } = require("child_process");
@@ -42,14 +42,6 @@ const BLOCKED_APPS = [
   { id: "okular", label: "Okular", category: "pdf", win: [], mac: [], linux: ["okular"] },
   { id: "atril", label: "Atril", category: "pdf", win: [], mac: [], linux: ["atril"] },
   { id: "zathura", label: "Zathura", category: "pdf", win: [], mac: [], linux: ["zathura"] },
-  // Chat
-  { id: "whatsapp", label: "WhatsApp", category: "chat", win: ["whatsapp"], mac: ["WhatsApp"], linux: [] },
-  { id: "telegram", label: "Telegram", category: "chat", win: ["telegram"], mac: ["Telegram"], linux: ["telegram-deskto"] },
-  { id: "discord", label: "Discord", category: "chat", win: ["discord"], mac: ["Discord"], linux: ["discord"] },
-  // Remote desktop
-  { id: "anydesk", label: "AnyDesk", category: "remote", win: ["anydesk"], mac: ["AnyDesk"], linux: ["anydesk"] },
-  { id: "teamviewer", label: "TeamViewer", category: "remote", win: ["teamviewer"], mac: ["TeamViewer"], linux: ["teamviewer"] },
-  { id: "rustdesk", label: "RustDesk", category: "remote", win: ["rustdesk"], mac: ["RustDesk"], linux: ["rustdesk"] },
 ];
 
 const PLATFORM_KEY = { win32: "win", darwin: "mac", linux: "linux" };
@@ -156,34 +148,7 @@ function createAppsGuard({ platform = process.platform, run = defaultRun, selfPi
     }
   }
 
-  /** Tutup aplikasi hasil scan(). force=false: minta menutup baik-baik; force=true: paksa. */
-  async function close(found, { force = false } = {}) {
-    const attempt = async (cmd, args) => {
-      try {
-        await run(cmd, args);
-      } catch {
-        // Proses mungkin sudah selesai atau tidak boleh ditutup: lanjut ke yang lain
-      }
-    };
-
-    for (const app of found) {
-      if (platform === "win32") {
-        for (const pid of app.pids) {
-          await attempt("taskkill", force ? ["/PID", String(pid), "/F", "/T"] : ["/PID", String(pid)]);
-        }
-      } else if (platform === "darwin") {
-        if (force) {
-          for (const pid of app.pids) await attempt("kill", ["-9", String(pid)]);
-        } else {
-          await attempt("osascript", ["-e", `tell application "${app.macName}" to quit`]);
-        }
-      } else {
-        for (const pid of app.pids) await attempt("kill", [force ? "-KILL" : "-TERM", String(pid)]);
-      }
-    }
-  }
-
-  return { scan, close };
+  return { scan };
 }
 
 module.exports = {

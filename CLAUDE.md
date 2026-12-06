@@ -31,10 +31,10 @@ CI/CD runs via GitHub Actions (`.github/workflows/build.yml`) on `v*` tag pushes
 The core is three source files (`main.js`, `preload.js`, `taskbar.js`), plus modules added in 5.1.0 that keep
 `main.js` manageable and are unit-testable without Electron:
 
-- `apps-guard.js` — list of apps that must be closed before the exam (browsers, Office/PDF, chat, remote
-  desktop), process scanning per OS (`tasklist` / `ps`) and closing (`taskkill` / `osascript` quit / `kill`).
-  Pure (injected `run`, no shell). Names sent to `osascript` come from the built-in list, never from process
-  output. `precheck.html` shows the status and `precheck-launch-exam` re-checks in main before loading the exam.
+- `apps-guard.js` — list of apps that must be closed before the exam (browsers, Office/PDF only; background apps
+  such as chat/remote desktop are deliberately NOT checked) and process scanning per OS (`tasklist` / `ps`). The app
+  never closes other apps itself; the student does. Pure (injected `run`, no shell). `precheck.html` shows the status
+  and `precheck-launch-exam` re-checks in main before loading the exam.
 - `camera-analysis.js` — pure face-analysis rules (eyes closed via eye aspect ratio, head turned via nose
   position, face count) and `decideFinding` (≥2 consistent frames), random 1–5 min delay, speed adaptation.
 - `camera-monitor.js` + `detector.html`/`detector.js`/`detector-preload.js` — hidden window that runs the

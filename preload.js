@@ -82,7 +82,6 @@ contextBridge.exposeInMainWorld("cbtPrecheck", {
   quitApp: () => ipcRenderer.invoke("precheck-quit"),
   launchExam: () => ipcRenderer.invoke("precheck-launch-exam"),
   scanApps: () => ipcRenderer.invoke("apps-scan"),
-  closeApps: (force) => ipcRenderer.invoke("apps-close", force === true),
 });
 
 // === BRIDGE AMAN: Expose API ke renderer tanpa akses Node.js langsung ===

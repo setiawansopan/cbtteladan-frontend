@@ -4,6 +4,8 @@
 
 ### ✨ Features
 
+- **Pengecekan aplikasi lain disederhanakan.** Hanya browser, PDF, Word/Excel/PowerPoint, dan sejenisnya yang diminta ditutup; aplikasi latar belakang (WhatsApp, Telegram, Discord, AnyDesk, TeamViewer, RustDesk, Skype) tidak lagi diperiksa karena sering masih berjalan di tray tanpa disadari siswa. Tombol "Tutup aplikasi ini" dan "Tutup paksa" dihapus: aplikasi hanya menampilkan peringatan dan siswa menutupnya sendiri. Kotak penjelasan kamera di halaman pengecekan dihapus (disosialisasikan panitia).
+
 - **Pembaruan langsung di aplikasi: "Unduh & Pasang".** Tombol pembaruan di halaman pengecekan tidak lagi membuka browser. Aplikasi mengunduh pemasang dari rilis resmi di GitHub dengan bar kemajuan, memeriksa SHA-256-nya terhadap `SHA256SUMS.txt` rilis yang sama, lalu memasangnya: **Windows** memasang senyap dan membuka kembali aplikasi, **Linux (AppImage)** mengganti berkasnya sendiri dan membuka kembali, **macOS** mengunduh lalu membuka DMG (seret ke Applications; tidak senyap). Bila unduhan gagal atau checksum tidak cocok, tidak ada yang dipasang; tersedia tombol **Coba lagi** dan **Unduh manual lewat browser** (aplikasi ditutup dulu setelah konfirmasi agar browser tidak tertutup layar kunci). Linux `.deb` dan mode pengembangan tetap manual.
 - **Hanya diminta dari halaman pengecekan.** Versi yang dipasang selalu versi dari server ujian (harus lebih baru dari yang terpasang), dan hanya alamat `github.com` lewat https (termasuk alihan) yang diterima.
 
