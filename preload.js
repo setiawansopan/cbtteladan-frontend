@@ -79,6 +79,7 @@ contextBridge.exposeInMainWorld("cbtPrecheck", {
   onUpdateProgress: (cb) => {
     ipcRenderer.on("update-progress", (_e, p) => cb({ phase: String(p.phase), percent: Number(p.percent) || 0 }));
   },
+  quitApp: () => ipcRenderer.invoke("precheck-quit"),
   launchExam: () => ipcRenderer.invoke("precheck-launch-exam"),
   scanApps: () => ipcRenderer.invoke("apps-scan"),
   closeApps: (force) => ipcRenderer.invoke("apps-close", force === true),

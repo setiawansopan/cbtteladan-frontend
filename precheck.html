@@ -290,6 +290,12 @@
       50%       { box-shadow: 0 4px 26px rgba(34, 197, 94, 0.5); }
     }
 
+    #quit-btn {
+      display: block; margin: 10px auto 0; border: 0; background: none;
+      color: var(--muted); font-size: 12.5px; text-decoration: underline; cursor: pointer;
+    }
+    #quit-btn:hover { color: var(--text); }
+
     #status-note {
       margin-top: 10px;
       font-size: 12px;
@@ -419,6 +425,7 @@
   <!-- Footer -->
   <div class="footer">
     <button id="run-btn" disabled>▶&nbsp;&nbsp;MULAI UJIAN</button>
+    <button id="quit-btn" type="button">Tutup Aplikasi</button>
     <div id="status-note">Mohon tunggu, sistem sedang diperiksa...</div>
   </div>
 
@@ -638,6 +645,8 @@
   }
 
   // Tombol RUN
+  document.getElementById('quit-btn').addEventListener('click', () => window.cbtPrecheck.quitApp?.());
+
   document.getElementById('run-btn').addEventListener('click', async () => {
     if (!window.cbtPrecheck) return;
     const btn  = document.getElementById('run-btn');

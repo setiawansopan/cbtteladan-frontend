@@ -953,6 +953,26 @@ ipcMain.handle("apps-close", async (event, force) => {
   return { cancelled: false, remaining: summarizeApps(left) };
 });
 
+// --- IPC: PRECHECK — TUTUP APLIKASI ---
+// Jalan keluar dari halaman pengecekan (mis. masih ada aplikasi lain yang tak bisa
+// ditutup). Hanya dari halaman pengecekan; ujian tetap memakai kunci keluar.
+ipcMain.handle("precheck-quit", async (event) => {
+  if (!fromPrecheck(event)) return { ok: false };
+  const { response } = await dialog.showMessageBox(mainWindow, {
+    type: "question",
+    buttons: ["Tutup Aplikasi", "Batal"],
+    defaultId: 1,
+    cancelId: 1,
+    title: "Tutup Aplikasi",
+    message: "Tutup aplikasi CBT Teladan?",
+    noLink: true,
+  });
+  if (response !== 0) return { ok: false };
+  globalShortcut.unregisterAll();
+  app.quit();
+  return { ok: true };
+});
+
 // --- IPC: PRECHECK — LUNCURKAN UJIAN ---
 // Ujian hanya dimulai bila tidak ada aplikasi dari daftar yang masih terbuka
 // (dicek ulang di sini, bukan hanya di halaman pengecekan).
