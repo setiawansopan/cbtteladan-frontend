@@ -64,7 +64,7 @@ test("findBlocked (windows) mengelompokkan per aplikasi dan mengabaikan yang lai
   assert.deepEqual(byId.chrome.pids.sort(), [4321, 4322]);
   assert.equal(byId.word.label, "Microsoft Word");
   assert.equal(byId.acrobat.category, "pdf");
-  assert.equal(byId.whatsapp.category, "chat");
+  assert.equal(found.some((a) => ["whatsapp", "anydesk", "teamviewer", "telegram", "discord"].includes(a.id)), false, "aplikasi latar belakang tidak diperiksa");
   assert.equal(found.some((a) => /explorer|cbt/i.test(a.label)), false);
 });
 
@@ -100,61 +100,12 @@ function fakeRun(output) {
   return { run, calls };
 }
 
-test("scan lalu close (windows) menutup baik-baik dulu, paksa hanya bila diminta", async () => {
-  const { run, calls } = fakeRun(WIN_TASKLIST);
+test("scan (windows) menemukan aplikasi dari daftar", async () => {
+  const { run } = fakeRun(WIN_TASKLIST);
   const guard = G.createAppsGuard({ platform: "win32", run, selfPid: 999 });
   const found = await guard.scan();
-  assert.ok(found.length >= 4);
-
-  await guard.close(found, { force: false });
-  const graceful = calls.filter((c) => c[0] === "taskkill");
-  assert.ok(graceful.length >= 5);
-  assert.ok(graceful.every((c) => !c.includes("/F")), "tanpa /F pada penutupan biasa");
-  assert.ok(graceful.some((c) => c.join(" ") === "taskkill /PID 4321"));
-
-  calls.length = 0;
-  await guard.close(found, { force: true });
-  assert.ok(calls.filter((c) => c[0] === "taskkill").every((c) => c.includes("/F") && c.includes("/T")));
-});
-
-test("close (mac) memakai osascript dengan nama aplikasi dari daftar sendiri, bukan dari output proses", async () => {
-  const { run, calls } = fakeRun(MAC_PS);
-  const guard = G.createAppsGuard({ platform: "darwin", run, selfPid: 600 });
-  const found = await guard.scan();
-  await guard.close(found, { force: false });
-  const osa = calls.filter((c) => c[0] === "osascript");
-  assert.ok(osa.some((c) => c.join(" ").includes('tell application "Google Chrome" to quit')));
-  assert.ok(osa.some((c) => c.join(" ").includes('tell application "Safari" to quit')));
-  assert.equal(calls.some((c) => c[0] === "kill"), false);
-
-  calls.length = 0;
-  await guard.close(found, { force: true });
-  assert.ok(calls.some((c) => c[0] === "kill" && c.includes("-9") && c.includes("400")));
-});
-
-test("close (linux) memakai kill -TERM lalu kill -KILL", async () => {
-  const { run, calls } = fakeRun(LINUX_PS);
-  const guard = G.createAppsGuard({ platform: "linux", run, selfPid: 3000 });
-  const found = await guard.scan();
-  await guard.close(found, { force: false });
-  assert.ok(calls.some((c) => c.join(" ") === "kill -TERM 2000"));
-  assert.equal(calls.some((c) => c.includes("3001")), false, "proses milik aplikasi ini tidak disentuh");
-  calls.length = 0;
-  await guard.close(found, { force: true });
-  assert.ok(calls.some((c) => c.join(" ") === "kill -KILL 2100"));
-});
-
-test("kegagalan satu perintah tidak menghentikan penutupan yang lain", async () => {
-  const calls = [];
-  const run = async (cmd, args) => {
-    calls.push([cmd, ...args]);
-    if (cmd === "tasklist") return WIN_TASKLIST;
-    if (args.includes("4321")) throw new Error("access denied");
-    return "";
-  };
-  const guard = G.createAppsGuard({ platform: "win32", run, selfPid: 999 });
-  await guard.close(await guard.scan(), { force: false });
-  assert.ok(calls.some((c) => c.includes("555")));
+  assert.ok(found.length >= 3);
+  assert.equal(typeof guard.close, "undefined", "aplikasi tidak menutup aplikasi lain");
 });
 
 test("scan mengembalikan daftar kosong bila perintah daftar proses gagal", async () => {

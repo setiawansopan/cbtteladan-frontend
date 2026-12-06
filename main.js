@@ -912,47 +912,6 @@ ipcMain.handle("apps-scan", async (event) => {
   return summarizeApps(await appsGuard.scan());
 });
 
-async function waitUntilClosed(timeoutMs) {
-  const end = Date.now() + timeoutMs;
-  let left = await appsGuard.scan();
-  while (left.length > 0 && Date.now() < end) {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    left = await appsGuard.scan();
-  }
-  return left;
-}
-
-// Konfirmasi lewat dialog asli sistem (bukan halaman), lalu tutup. force=false
-// meminta aplikasi menutup diri (ada kesempatan menyimpan); force=true memaksa.
-ipcMain.handle("apps-close", async (event, force) => {
-  if (!fromPrecheck(event)) return { cancelled: true, remaining: [] };
-  const found = await appsGuard.scan();
-  if (found.length === 0) return { cancelled: false, remaining: [] };
-
-  const forced = force === true;
-  const { response } = await dialog.showMessageBox(mainWindow, {
-    type: "warning",
-    buttons: ["Batal", forced ? "Tutup Paksa" : "Tutup Aplikasi"],
-    defaultId: 0,
-    cancelId: 0,
-    title: forced ? "Tutup paksa aplikasi lain" : "Tutup aplikasi lain",
-    message: forced
-      ? "Aplikasi berikut belum tertutup dan akan dipaksa ditutup:"
-      : "Aplikasi berikut akan ditutup agar ujian bisa dimulai:",
-    detail:
-      found.map((a) => `• ${a.label}`).join("\n") +
-      (forced
-        ? "\n\nPekerjaan yang belum disimpan akan hilang."
-        : "\n\nSimpan pekerjaan Anda lebih dulu. Dokumen yang belum disimpan dapat meminta konfirmasi atau hilang."),
-    noLink: true,
-  });
-  if (response !== 1) return { cancelled: true, remaining: summarizeApps(found) };
-
-  await appsGuard.close(found, { force: forced });
-  const left = await waitUntilClosed(forced ? 3000 : 6000);
-  return { cancelled: false, remaining: summarizeApps(left) };
-});
-
 // --- IPC: PRECHECK — TUTUP APLIKASI ---
 // Jalan keluar dari halaman pengecekan (mis. masih ada aplikasi lain yang tak bisa
 // ditutup). Hanya dari halaman pengecekan; ujian tetap memakai kunci keluar.

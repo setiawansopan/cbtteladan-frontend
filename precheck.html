@@ -102,21 +102,6 @@
     .update-bar { display: none; height: 6px; border-radius: 999px; background: rgba(0,0,0,.1); margin-top: 9px; overflow: hidden; }
     .update-bar.show { display: block; }
     .update-bar > div { height: 100%; width: 0; background: var(--primary); transition: width .2s; }
-    .notice-card {
-      margin-top: 14px; padding: 12px 16px; border-radius: 12px;
-      background: #eff6ff; border: 1px solid #bfdbfe;
-    }
-    .notice-title { font-size: 13px; font-weight: 700; color: #1d4ed8; }
-    .notice-text { font-size: 12.5px; color: var(--text); margin-top: 3px; line-height: 1.55; }
-    .apps-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
-    .apps-actions[hidden] { display: none; }
-    .apps-btn {
-      border: 0; border-radius: 8px; background: var(--primary); color: #fff;
-      font-size: 12.5px; font-weight: 600; padding: 7px 14px; cursor: pointer;
-    }
-    .apps-btn.danger { background: #dc2626; }
-    .apps-btn[hidden] { display: none; }
-    .apps-btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .header-title {
       font-size: 22px;
       font-weight: 700;
@@ -383,12 +368,8 @@
     <div class="check-item">
       <div class="item-icon icon-apps">🧹</div>
       <div class="item-body">
-        <div class="item-label">Aplikasi lain <span class="item-req">· browser, PDF, Word/PPT, chat</span></div>
+        <div class="item-label">Aplikasi lain <span class="item-req">· browser, PDF, Word/PPT</span></div>
         <div class="item-value loading" id="val-apps">Memeriksa...</div>
-        <div class="apps-actions" id="apps-actions" hidden>
-          <button type="button" class="apps-btn" id="apps-close-btn">Tutup aplikasi ini</button>
-          <button type="button" class="apps-btn danger" id="apps-force-btn" hidden>Tutup paksa</button>
-        </div>
       </div>
       <div class="item-status" id="status-apps"><div class="spinner"></div></div>
     </div>
@@ -427,16 +408,6 @@
     <button id="run-btn" disabled>▶&nbsp;&nbsp;MULAI UJIAN</button>
     <button id="quit-btn" type="button">Tutup Aplikasi</button>
     <div id="status-note">Mohon tunggu, sistem sedang diperiksa...</div>
-  </div>
-
-  <div class="notice-card" id="camera-notice">
-    <div class="notice-title">Tentang kamera selama ujian</div>
-    <div class="notice-text">
-      Kamera dipakai untuk memeriksa apakah wajah Anda terlihat, apakah Anda tertidur atau tidak
-      menghadap layar, dan apakah ada lebih dari satu orang di depan kamera. Gambar hanya diproses
-      di komputer ini dan <strong>tidak disimpan maupun dikirim</strong> ke server. Yang dilaporkan
-      ke guru hanya jenis kejadiannya (misalnya &ldquo;wajah tidak terdeteksi&rdquo;) beserta waktunya.
-    </div>
   </div>
 
   <div class="app-footer">CBT Teladan · SMA Negeri 1 Yogyakarta</div>
@@ -516,19 +487,13 @@
 
   // ── Aplikasi lain yang harus ditutup ──
   let appsBusy = false;
-  let appsGraceTried = false;
 
   function renderApps(list) {
-    const actions = document.getElementById('apps-actions');
     if (!list || list.length === 0) {
-      actions.hidden = true;
-      appsGraceTried = false;
       setCheck('apps', true, 'Tidak ada aplikasi lain yang perlu ditutup');
       return;
     }
     setCheck('apps', false, 'Tutup dulu: ' + list.map(a => a.label).join(', '));
-    actions.hidden = false;
-    document.getElementById('apps-force-btn').hidden = !appsGraceTried;
   }
 
   async function refreshApps() {
@@ -536,22 +501,6 @@
     try { renderApps(await window.cbtPrecheck.scanApps()); } catch { /* abaikan */ }
   }
 
-  async function closeApps(force) {
-    if (appsBusy) return;
-    appsBusy = true;
-    const buttons = [document.getElementById('apps-close-btn'), document.getElementById('apps-force-btn')];
-    buttons.forEach(b => { b.disabled = true; });
-    try {
-      const r = await window.cbtPrecheck.closeApps(force);
-      if (!r.cancelled) appsGraceTried = !force;
-      renderApps(r.remaining);
-    } catch { /* abaikan */ }
-    buttons.forEach(b => { b.disabled = false; });
-    appsBusy = false;
-  }
-
-  document.getElementById('apps-close-btn').addEventListener('click', () => closeApps(false));
-  document.getElementById('apps-force-btn').addEventListener('click', () => closeApps(true));
   // Pindai ulang tiap 3 detik: status ikut hijau saat aplikasi ditutup manual
   setInterval(refreshApps, 3000);
 
