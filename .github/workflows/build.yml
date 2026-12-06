@@ -166,6 +166,14 @@ jobs:
         with:
           path: artifacts
 
+      - name: Buat SHA256SUMS.txt (dipakai tombol "Unduh & Pasang" di aplikasi)
+        run: |
+          mkdir -p release-sums
+          (cd artifacts && find CBT-Teladan-Windows CBT-Teladan-macOS CBT-Teladan-Linux -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' \) -exec sha256sum {} +) \
+            | sed -E 's# [^ ]*/([^/]+)$#  \1#' > release-sums/SHA256SUMS.txt
+          cat release-sums/SHA256SUMS.txt
+          test -s release-sums/SHA256SUMS.txt
+
       - name: Buat GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -194,3 +202,4 @@ jobs:
             artifacts/CBT-Teladan-Windows/*
             artifacts/CBT-Teladan-macOS/*
             artifacts/CBT-Teladan-Linux/*
+            release-sums/SHA256SUMS.txt

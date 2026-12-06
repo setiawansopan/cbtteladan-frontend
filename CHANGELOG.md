@@ -1,5 +1,21 @@
 # Changelog — CBT Teladan
 
+## v5.2.0
+
+### ✨ Features
+
+- **Pembaruan langsung di aplikasi: "Unduh & Pasang".** Tombol pembaruan di halaman pengecekan tidak lagi membuka browser. Aplikasi mengunduh pemasang dari rilis resmi di GitHub dengan bar kemajuan, memeriksa SHA-256-nya terhadap `SHA256SUMS.txt` rilis yang sama, lalu memasangnya: **Windows** memasang senyap dan membuka kembali aplikasi, **Linux (AppImage)** mengganti berkasnya sendiri dan membuka kembali, **macOS** mengunduh lalu membuka DMG (seret ke Applications; tidak senyap). Bila unduhan gagal atau checksum tidak cocok, tidak ada yang dipasang; tersedia tombol **Coba lagi** dan **Unduh manual lewat browser** (aplikasi ditutup dulu setelah konfirmasi agar browser tidak tertutup layar kunci). Linux `.deb` dan mode pengembangan tetap manual.
+- **Hanya diminta dari halaman pengecekan.** Versi yang dipasang selalu versi dari server ujian (harus lebih baru dari yang terpasang), dan hanya alamat `github.com` lewat https (termasuk alihan) yang diterima.
+
+- **Tombol "Tutup Aplikasi" di halaman pengecekan.** Bila masih ada aplikasi lain yang tak bisa ditutup, siswa kini punya jalan keluar (dengan konfirmasi) alih-alih terjebak di halaman pengecekan. Ujian yang sedang berjalan tetap memakai kunci keluar.
+
+- **Ikon Windows diperbaiki.** Pintasan desktop dan taskbar sebelumnya bisa menampilkan ikon Electron karena .exe tidak pernah diberi ikon aplikasi; kini ikon CBT Teladan dipasang ke .exe saat build (rcedit). Berlaku setelah memasang versi ini; bila ikon lama masih tampil, itu cache ikon Windows (restart Explorer atau komputer).
+
+### 🔧 Perubahan teknis
+
+- Berkas baru `self-update.js` (masuk `build.files`) dengan tes `test/self-update.test.js`. Workflow rilis kini juga mengunggah `SHA256SUMS.txt`.
+- Versi 5.1.0 dan lebih lama tetap harus diperbarui manual satu kali.
+
 ## v5.1.0
 
 ### ✨ Features

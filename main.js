@@ -15,6 +15,7 @@ const fs = require("fs");
 const os = require("os");
 const { signRequest } = require("./signature");
 const updateCheck = require("./update-check");
+const selfUpdate = require("./self-update");
 const cameraMonitor = require("./camera-monitor");
 const { createAppsGuard, summarize: summarizeApps } = require("./apps-guard");
 
@@ -721,7 +722,13 @@ ipcMain.handle("precheck-update", () => {
       finished = true;
       clearTimeout(timer);
       lastUpdate = result;
-      resolve({ status: result.status, latest: result.latest, current: result.current, hasUrl: !!result.url });
+      resolve({
+        status: result.status,
+        latest: result.latest,
+        current: result.current,
+        hasUrl: !!result.url,
+        mode: result.status === "none" ? "manual" : updater().plan(result.latest).mode,
+      });
     };
     const none = { status: "none" };
 
@@ -771,10 +778,66 @@ ipcMain.handle("precheck-update", () => {
   });
 });
 
-// Buka link unduh dari server di browser. Link tidak datang dari halaman:
-// hanya yang disimpan proses utama dari /app-update yang dibuka.
-ipcMain.handle("open-update-url", () => {
-  if (lastUpdate.url) shell.openExternal(lastUpdate.url).catch(() => {});
+// Pembaruan di dalam aplikasi ("Unduh & Pasang"). Versi yang dipasang selalu
+// versi dari /app-update yang disimpan proses utama, bukan masukan halaman, dan
+// hanya diminta dari halaman pengecekan.
+let updateRunning = false;
+
+function updater() {
+  return selfUpdate.createUpdater({
+    fetch: (url, opts) => net.fetch(url, opts),
+    platform: process.platform,
+    arch: process.arch,
+    env: process.env,
+    tmpDir: app.getPath("temp"),
+    currentVersion: CBT_CLIENT_VERSION,
+    isPackaged: app.isPackaged,
+    spawn: require("child_process").spawn,
+    openPath: (p) => shell.openPath(p),
+  });
+}
+
+ipcMain.handle("update-install", async (event) => {
+  if (!fromPrecheck(event)) return { ok: false, code: "forbidden" };
+  if (updateRunning) return { ok: false, code: "busy" };
+  if (lastUpdate.status === "none" || !lastUpdate.latest) return { ok: false, code: "no-update" };
+  updateRunning = true;
+  try {
+    const result = await updater().run(lastUpdate.latest, (p) => {
+      if (!event.sender.isDestroyed()) event.sender.send("update-progress", p);
+    });
+    if (result.ok) {
+      // Pemasang sudah berjalan sendiri; beri waktu lalu tutup aplikasi
+      setTimeout(() => app.quit(), result.action === "installing" ? 1500 : 800);
+    }
+    return result;
+  } finally {
+    updateRunning = false;
+  }
+});
+
+// Cadangan bila pemasangan otomatis tidak tersedia/gagal: buka link unduh dari
+// server di browser lalu tutup aplikasi supaya browser tidak tertutup layar kunci.
+// Link tidak datang dari halaman: hanya yang disimpan proses utama dari /app-update.
+ipcMain.handle("open-update-url", async (event) => {
+  if (!fromPrecheck(event) || !lastUpdate.url) return { ok: false };
+  const { response } = await dialog.showMessageBox(mainWindow, {
+    type: "question",
+    buttons: ["Buka Browser & Tutup Aplikasi", "Batal"],
+    defaultId: 0,
+    cancelId: 1,
+    title: "Unduh Manual",
+    message: "Aplikasi akan ditutup dan halaman unduhan dibuka di browser.",
+    detail: "Pasang file yang diunduh, lalu buka kembali CBT Teladan.",
+  });
+  if (response !== 0) return { ok: false };
+  try {
+    await shell.openExternal(lastUpdate.url);
+  } catch {
+    return { ok: false };
+  }
+  setTimeout(() => app.quit(), 800);
+  return { ok: true };
 });
 
 // --- IPC: PRECHECK — CEK KONEKSI INTERNET ---
@@ -888,6 +951,26 @@ ipcMain.handle("apps-close", async (event, force) => {
   await appsGuard.close(found, { force: forced });
   const left = await waitUntilClosed(forced ? 3000 : 6000);
   return { cancelled: false, remaining: summarizeApps(left) };
+});
+
+// --- IPC: PRECHECK — TUTUP APLIKASI ---
+// Jalan keluar dari halaman pengecekan (mis. masih ada aplikasi lain yang tak bisa
+// ditutup). Hanya dari halaman pengecekan; ujian tetap memakai kunci keluar.
+ipcMain.handle("precheck-quit", async (event) => {
+  if (!fromPrecheck(event)) return { ok: false };
+  const { response } = await dialog.showMessageBox(mainWindow, {
+    type: "question",
+    buttons: ["Tutup Aplikasi", "Batal"],
+    defaultId: 1,
+    cancelId: 1,
+    title: "Tutup Aplikasi",
+    message: "Tutup aplikasi CBT Teladan?",
+    noLink: true,
+  });
+  if (response !== 0) return { ok: false };
+  globalShortcut.unregisterAll();
+  app.quit();
+  return { ok: true };
 });
 
 // --- IPC: PRECHECK — LUNCURKAN UJIAN ---

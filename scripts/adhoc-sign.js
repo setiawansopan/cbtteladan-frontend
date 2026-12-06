@@ -9,7 +9,22 @@
 const { execFileSync } = require("child_process");
 const path = require("path");
 
+// Windows: signAndEditExecutable=false membuat electron-builder tidak menyentuh
+// .exe, sehingga ikon di pintasan desktop tetap ikon Electron. Pasang ikon
+// aplikasi langsung ke .exe memakai rcedit (hanya berjalan di Windows).
+async function setWindowsIcon(context) {
+  const exe = path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.exe`);
+  const icon = path.join(context.packager.projectDir, "build", "icon.ico");
+  if (!require("fs").existsSync(exe)) throw new Error(`exe tidak ditemukan: ${exe}`);
+  console.log(`  • set icon  exe=${exe}`);
+  await require("rcedit")(exe, { icon });
+}
+
 exports.default = async function adhocSign(context) {
+  if (context.electronPlatformName === "win32") {
+    if (process.platform === "win32") await setWindowsIcon(context);
+    return;
+  }
   if (context.electronPlatformName !== "darwin") return;
 
   const appPath = path.join(
