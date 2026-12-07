@@ -434,6 +434,7 @@
       ? '<div class="badge badge-pass">✓</div>'
       : '<div class="badge badge-fail">✗</div>';
     results[id] = pass;
+    warned.delete(id);
     evaluateAll();
   }
 
@@ -466,12 +467,11 @@
     const btn  = document.getElementById('run-btn');
     const note = document.getElementById('status-note');
     const failCount = Object.values(results).filter(v => v === false).length;
-    // Ujian tidak bisa dimulai selama masih ada aplikasi lain (browser, PDF, dll.) yang terbuka
-    const appsBlocking = results.apps === false;
-    btn.disabled = appsBlocking;
-    btn.classList.toggle('ready', !appsBlocking);
-    if (appsBlocking) {
-      note.textContent = 'Tutup aplikasi lain yang tercantum agar ujian bisa dimulai.';
+    // Aplikasi lain yang terbuka hanya peringatan: tombol mulai tetap menyala.
+    btn.disabled = false;
+    btn.classList.add('ready');
+    if (failCount === 0 && warned.has('apps')) {
+      note.textContent = 'Ada aplikasi lain yang masih terbuka. Sebaiknya ditutup sebelum ujian, tetapi Anda tetap bisa memulai.';
       note.style.color = '#d97706';
     } else if (failCount === 0 && warned.size > 0) {
       note.textContent = `Perhatian: ${warned.size} komponen perlu diperhatikan. Informasikan ke pengawas jika diperlukan.`;
@@ -493,7 +493,7 @@
       setCheck('apps', true, 'Tidak ada aplikasi lain yang perlu ditutup');
       return;
     }
-    setCheck('apps', false, 'Tutup dulu: ' + list.map(a => a.label).join(', '));
+    setWarn('apps', 'Sebaiknya ditutup: ' + list.map(a => a.label).join(', '));
   }
 
   async function refreshApps() {
@@ -608,10 +608,9 @@
     note.style.color = '#64748b';
     const launched = await window.cbtPrecheck.launchExam();
     if (launched && launched.ok === false) {
-      // Masih ada aplikasi lain yang terbuka: kembali ke daftar pengecekan
+      // Peluncuran ditolak (bukan karena aplikasi lain): kembali ke daftar pengecekan
       btn.classList.remove('launching');
       btn.innerHTML = '▶&nbsp;&nbsp;MULAI UJIAN';
-      renderApps(launched.blocked);
       evaluateAll();
     }
   });
