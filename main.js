@@ -934,12 +934,10 @@ ipcMain.handle("precheck-quit", async (event) => {
 });
 
 // --- IPC: PRECHECK — LUNCURKAN UJIAN ---
-// Ujian hanya dimulai bila tidak ada aplikasi dari daftar yang masih terbuka
-// (dicek ulang di sini, bukan hanya di halaman pengecekan).
+// Aplikasi lain yang masih terbuka hanya peringatan di halaman pengecekan dan
+// tidak menghalangi ujian dimulai.
 ipcMain.handle("precheck-launch-exam", async (event) => {
-  if (!fromPrecheck(event)) return { ok: false, blocked: [] };
-  const blocked = await appsGuard.scan();
-  if (blocked.length > 0) return { ok: false, blocked: summarizeApps(blocked) };
+  if (!fromPrecheck(event)) return { ok: false };
   // Panaskan model deteksi kamera selagi siswa masuk ke halaman ujian
   cameraMonitor.prepare();
   mainWindow.loadURL(EXAM_URL);

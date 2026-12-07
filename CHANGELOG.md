@@ -1,5 +1,9 @@
 # Changelog — CBT Teladan
 
+## v5.2.3
+
+- **Aplikasi lain yang terbuka kini hanya peringatan.** Bila browser, PDF, atau Office terdeteksi masih terbuka, baris "Aplikasi lain" tampil kuning ("Sebaiknya ditutup: …") dan tombol **MULAI UJIAN tetap menyala**; ujian tetap bisa dimulai. Peringatan hilang sendiri saat aplikasinya ditutup. Server aplikasi tidak lagi menolak peluncuran karena aplikasi lain.
+
 ## v5.2.2
 
 - **Perbaikan "Unduh & Pasang".** Di 5.2.0 dan 5.2.1 tombol selalu gagal dengan pesan "Daftar checksum rilis tidak bisa diambil" karena Electron menolak pengambilan dengan alihan manual (GitHub selalu mengalihkan unduhan ke CDN-nya). Kini memakai `net.request` (`net-fetch.js`) yang tetap memeriksa tiap lompatan alihan dan mengikuti proxy sistem. Dicoba di Electron asli terhadap server lokal dan rilis GitHub sungguhan (daftar checksum berhasil diambil). **Perangkat 5.2.0/5.2.1 perlu diperbarui manual sekali lagi ke 5.2.2**; setelah itu tombol berfungsi.

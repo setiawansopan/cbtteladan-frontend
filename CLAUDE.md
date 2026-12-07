@@ -34,7 +34,7 @@ The core is three source files (`main.js`, `preload.js`, `taskbar.js`), plus mod
 - `apps-guard.js` — list of apps that must be closed before the exam (browsers, Office/PDF only; background apps
   such as chat/remote desktop are deliberately NOT checked) and process scanning per OS (`tasklist` / `ps`). The app
   never closes other apps itself; the student does. Pure (injected `run`, no shell). `precheck.html` shows the status
-  and `precheck-launch-exam` re-checks in main before loading the exam.
+  as a warning only (5.2.3): the start button stays enabled and `precheck-launch-exam` no longer blocks on open apps.
 - `camera-analysis.js` — pure face-analysis rules (eyes closed via eye aspect ratio, head turned via nose
   position, face count) and `decideFinding` (≥2 consistent frames), random 1–5 min delay, speed adaptation.
 - `camera-monitor.js` + `detector.html`/`detector.js`/`detector-preload.js` — hidden window that runs the
